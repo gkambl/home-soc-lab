@@ -1,8 +1,10 @@
 # Home SOC lab
 
-A personal, self-hosted threat-intelligence lab. In **November 2026** I stood up **OpenCTI** on **Docker Compose** on a Mac, then recovered the stack after a resource-exhaustion outage.
+A personal, self-hosted threat-intelligence and network-monitoring lab. In **November 2026** I stood up **OpenCTI** on **Docker Compose** on a Mac and recovered the stack after a resource-exhaustion outage. Between **26 Nov and 2 Dec 2026** I built a capture-and-detection pipeline in front of it: rotating `tcpdump` captures, Suricata 8.0.8 and Zeek in Docker, scripted alert triage and deduplication, and a live check of external IPs against OpenCTI's GraphQL API.
 
-This README is a draft for a planned public repo. It records what was set up and what broke. It does **not** include compose files with credentials, hostnames, IP addresses, API keys or `.env` values.
+This README records what was set up, what broke, and what I got wrong. It does **not** include compose files with credentials, hostnames, IP addresses, API keys or `.env` values.
+
+**Headline numbers (1–2 Dec 2026):** 1.17M packets captured with 0 kernel drops; **2,051** raw Suricata ET Open alerts in about 37 minutes, **98.6% of them routine noise**; 29 alerts left after triage, 24 unique findings after deduplication; 0 of 16 external IPs matched in OpenCTI. The candid write-up is in [Audit: mistakes made and lessons learned](docs/audit-mistakes-and-lessons-learned.md).
 
 ## What is running
 
@@ -15,7 +17,7 @@ OpenCTI, with:
 - XTM One
 - Connectors for **MITRE ATT&CK** and **ThreatFox**
 
-The stack is up and awaiting more data sources and plugins.
+The stack is up. The optional XTM One and connector containers can be stopped during batch capture work to free memory (see the [1 Dec log](docs/lab-log/2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md)).
 
 ## Outage and fix (November 2026)
 
@@ -52,43 +54,69 @@ After the stack had been running for a long time:
 - [2026-11-27: Zeek and Suricata in Docker](docs/lab-log/2026-11-27-zeek-suricata-docker.md)
 - [2026-11-27: LAN asset discovery](docs/lab-log/2026-11-27-lan-asset-discovery.md)
 - [2026-12-01: Rotating packet capture, Suricata batch run, and Docker tuning](docs/lab-log/2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md)
+- [2026-12-02: Alert triage, deduplication, and OpenCTI correlation](docs/lab-log/2026-12-02-triage-deduplication-and-opencti-correlation.md)
+
+## Audit
+
+- [Audit: mistakes made and lessons learned](docs/audit-mistakes-and-lessons-learned.md): seven real mistakes from the lab build (Docker memory, a failed local Zeek build, a missing `docker run -i`, a false-positive ping sweep, untuned Suricata noise, a token-handling slip, and documentation drift), with the fix for each.
+
+## Scripts
+
+| Script | What it does |
+| --- | --- |
+| [`scripts/zeek-pcap.sh`](scripts/zeek-pcap.sh) | Analyse a local pcap with Zeek in Docker |
+| [`scripts/suricata-pcap.sh`](scripts/suricata-pcap.sh) | Analyse a local pcap with Suricata in Docker (ET Open rules) |
+| [`scripts/triage.sh`](scripts/triage.sh) | Filter raw Suricata alerts down to a triage set; severity 1 and 2 are never dropped |
+| [`scripts/deduplicate.sh`](scripts/deduplicate.sh) | Group triaged alerts into unique `(src_ip, dest_ip, signature_id)` findings with `first_seen`, `last_seen` and `count` |
+| [`scripts/correlate.sh`](scripts/correlate.sh) | Look up a list of external IPs as observables in a local OpenCTI instance over GraphQL; the token comes from the environment, never an argument |
+
+The triage, deduplication and correlation scripts write files that contain network addresses. Those files stay on the host and are git-ignored.
 
 ## Roadmap
 
-Planned pipeline:
+Pipeline:
 
 ```text
-network traffic → Zeek / Suricata → alerts / observables → OpenCTI
+tcpdump (rotating) → Suricata 8.0.8 / Zeek → triage.sh → deduplicate.sh → external IPs → correlate.sh → OpenCTI
 ```
 
 Goal: find out whether anyone is attacking the home network.
 
+Each log records the network interface used in that session (`en8` for the Ethernet sessions on 26–27 Nov, `en0` for the Wi-Fi session on 1 Dec).
+
 **Done (27 Nov 2026):** analysed the 26 Nov pcap with **Zeek** and **Suricata** in Docker, after a Homebrew Zeek install failed on the Intel Mac. About 20 unique external IPv4 destinations; the traffic was expected. Suricata raised two severity-3 alerts for excessive retransmissions on outbound TLS, triaged as benign. Notes: [Zeek and Suricata in Docker](docs/lab-log/2026-11-27-zeek-suricata-docker.md). Helper scripts: [`scripts/zeek-pcap.sh`](scripts/zeek-pcap.sh), [`scripts/suricata-pcap.sh`](scripts/suricata-pcap.sh).
 
-**In progress:** a longer live capture on `en8` (`~/Desktop/live-home-soc.pcap`, local only, not in this repo).
+**Done (1 Dec 2026):** captured 1.17M packets (~904 MB across 8 rotating 5-minute PCAPs, 0 kernel drops) and ran Suricata 8.0.8 in batch mode. Zero severity 1 or 2 alerts; 2,051 severity-3 alerts, mostly STUN and unknown-ethertype noise, plus expected NinjaOne RMM traffic. Diagnosed a Docker stall caused by host swap pressure and trimmed five non-essential containers, returning OpenCTI to 5 ms responses and Elasticsearch to green. Notes: [Rotating packet capture, Suricata batch run, and Docker tuning](docs/lab-log/2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md).
 
-**Done (1 Dec 2026):** captured 1.17M packets (~904 MB across 8 rotating 5-minute PCAPs, 0 kernel drops) and ran Suricata 8.0.8 in batch mode. Zero severity 1 or 2 alerts; 2,051 severity-3 baseline alerts triaged (mostly STUN/unknown ethertype noise, plus expected NinjaOne RMM traffic for tuning). Diagnosed a Docker stall caused by host swap pressure and trimmed five non-essential containers, returning OpenCTI to 5 ms responses and Elasticsearch to green. Notes: [Rotating packet capture, Suricata batch run, and Docker tuning](docs/lab-log/2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md).
+**Done (2 Dec 2026):** quantified the noise (2,022 of 2,051 alerts, **98.6%**, were routine), built `triage.sh` (2,051 → 29) and `deduplicate.sh` (29 → 24 unique findings), verified the NinjaOne RMM agent and the AirPlay Receiver (`ControlCenter`, TCP port 7000) on the host, extracted 16 unique external IPs, and ran the first live GraphQL correlation against OpenCTI `v7.260921.0` with `correlate.sh` (0 of 16 matches). Notes: [Alert triage, deduplication, and OpenCTI correlation](docs/lab-log/2026-12-02-triage-deduplication-and-opencti-correlation.md). Review of my own mistakes: [Audit](docs/audit-mistakes-and-lessons-learned.md).
 
-**In progress (27 Nov 2026):** LAN **asset inventory** — 5 of 7 devices identified (71.4%). Two hosts with locally administered (private Wi-Fi) MACs are still unknown. Next: the ISP router's connected-devices page, then register the confirmed assets in OpenCTI. Notes: [LAN asset discovery](docs/lab-log/2026-11-27-lan-asset-discovery.md).
+**In progress (27 Nov 2026):** LAN **asset inventory**: 5 of 7 devices identified (71.4%). Two hosts with locally administered (private Wi-Fi) MACs are still unknown. Next: the ISP router's connected-devices page, then register the confirmed assets in OpenCTI. Notes: [LAN asset discovery](docs/lab-log/2026-11-27-lan-asset-discovery.md).
 
-**Not done yet:** feed alerts and observables into OpenCTI, and register the confirmed LAN assets as IPv4 observables in the Home SOC Monitoring grouping.
+**In progress:** alert baselining. The NinjaOne RMM traffic is confirmed expected and is a candidate for a documented suppression rule; the Go HTTP client alerts are not yet matched to a local process.
+
+**Superseded:** the longer live capture started on 27 Nov (`en8`, kept local, not in this repo) has no results recorded here. The structured rotating capture of 1 Dec replaced it as the working method.
+
+**Not done yet:** write the suppression rules; automate rotating-capture processing (`captures/` → `processed/`); script the extraction of the external IP list; register the confirmed LAN assets as IPv4 observables in the Home SOC Monitoring grouping; and feed curated alerts and observables *into* OpenCTI (so far the pipeline only reads from it).
 
 ## What this repo will not contain
 
 - `.env` files, passwords, tokens, API keys
 - Internal IP addresses or hostnames
 - Live telemetry, packet captures, or personal traffic
+- Suricata output (`eve.json`, `fast.log`) or the local `triage.json`, `deduplicated.json`, `external-ips.txt` and `correlation.txt` files, which contain network addresses
 - Copy-pasted vendor licence keys
 
 If example Compose files are added later, they should use placeholders only.
 
 ## Skills this lab exercises
 
-OpenCTI, Docker Compose, Elasticsearch operations, threat-intel connectors (MITRE ATT&CK, ThreatFox), packet capture with tcpdump, Zeek, Suricata, LAN asset discovery (nmap, ARP, mDNS), and troubleshooting.
+OpenCTI, Docker Compose, Elasticsearch operations, threat-intel connectors (MITRE ATT&CK, ThreatFox), packet capture with tcpdump (including rotating captures), Zeek, Suricata with ET Open rules, alert triage and deduplication with `jq` and shell, noise reduction and baselining, host-side verification of alerts, correlating network indicators against OpenCTI through its GraphQL API, secrets handling, LAN asset discovery (nmap, ARP, mDNS), and troubleshooting.
 
 Troubleshooting evidence: [incident write-up on diagnosing a MinIO healthcheck failure under I/O and memory pressure](docs/troubleshooting/2026-11-26-minio-unhealthy-elasticsearch-memory.md) (health logs, `docker stats`, ruling out disk space, root cause and fix).
 
-Lab log: [tcpdump baseline and Zeek install](docs/lab-log/2026-11-26-tcpdump-baseline-and-zeek-install.md) (SYN vs SYN-ACK filter lesson, local pcap, Intel Homebrew caveat); [Zeek and Suricata in Docker](docs/lab-log/2026-11-27-zeek-suricata-docker.md) (pcap analysis, ET Open rules, alert triage, NDJSON gotcha); [LAN asset discovery](docs/lab-log/2026-11-27-lan-asset-discovery.md) (false-positive ping sweep, mDNS inventory, 5 of 7 assets identified); [Rotating packet capture, Suricata batch run, and Docker tuning](docs/lab-log/2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md) (1.17M packets, 0 high/medium alerts, swap/Docker recovery).
+Lab log: [tcpdump baseline and Zeek install](docs/lab-log/2026-11-26-tcpdump-baseline-and-zeek-install.md) (SYN vs SYN-ACK filter lesson, local pcap, Intel Homebrew caveat); [Zeek and Suricata in Docker](docs/lab-log/2026-11-27-zeek-suricata-docker.md) (pcap analysis, ET Open rules, alert triage, NDJSON gotcha); [LAN asset discovery](docs/lab-log/2026-11-27-lan-asset-discovery.md) (false-positive ping sweep, mDNS inventory, 5 of 7 assets identified); [Rotating packet capture, Suricata batch run, and Docker tuning](docs/lab-log/2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md) (1.17M packets, 0 high/medium alerts, swap/Docker recovery); [Alert triage, deduplication, and OpenCTI correlation](docs/lab-log/2026-12-02-triage-deduplication-and-opencti-correlation.md) (98.6% alert noise, 2,051 → 29 → 24, host verification, 0 of 16 IPs matched in OpenCTI).
+
+Engineering audit: [mistakes made and lessons learned](docs/audit-mistakes-and-lessons-learned.md) (memory budgeting, tool output you should not trust, untuned detection, token hygiene, documentation drift).
 
 ## License
 

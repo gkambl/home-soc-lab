@@ -109,4 +109,6 @@ Over 98% of the alerts are routine STUN and unknown-ethertype noise. The 10 Ninj
 2. Add a small script in `~/home-soc/scripts` to automate rotating capture processing and move processed PCAPs into `~/home-soc/processed`.
 3. Feed curated alerts and observables from `eve.json` into OpenCTI alongside the confirmed assets from [LAN asset discovery](2026-11-27-lan-asset-discovery.md).
 
+**Follow-up (2 Dec):** the alert follow-up (the NinjaOne check in item 1, and item 3) was started in [Alert triage, deduplication, and OpenCTI correlation](2026-12-02-triage-deduplication-and-opencti-correlation.md): the alerts were triaged, deduplicated and checked against OpenCTI, but suppression rules, the Go HTTP client check and ingestion into OpenCTI are still to do.
+
 Back to the [lab README](../../README.md).

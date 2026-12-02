@@ -12,3 +12,9 @@ docker-compose.override.yml
 lab-output/
 *.log
 eve.json
+
+# Local triage / correlation output; contains network addresses, do not commit
+triage.json
+deduplicated.json
+external-ips.txt
+correlation.txt
