@@ -51,6 +51,7 @@ After the stack had been running for a long time:
 - [2026-11-26: tcpdump baseline and Zeek install](docs/lab-log/2026-11-26-tcpdump-baseline-and-zeek-install.md)
 - [2026-11-27: Zeek and Suricata in Docker](docs/lab-log/2026-11-27-zeek-suricata-docker.md)
 - [2026-11-27: LAN asset discovery](docs/lab-log/2026-11-27-lan-asset-discovery.md)
+- [2026-12-01: Rotating packet capture, Suricata batch run, and Docker tuning](docs/lab-log/2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md)
 
 ## Roadmap
 
@@ -65,6 +66,8 @@ Goal: find out whether anyone is attacking the home network.
 **Done (27 Nov 2026):** analysed the 26 Nov pcap with **Zeek** and **Suricata** in Docker, after a Homebrew Zeek install failed on the Intel Mac. About 20 unique external IPv4 destinations; the traffic was expected. Suricata raised two severity-3 alerts for excessive retransmissions on outbound TLS, triaged as benign. Notes: [Zeek and Suricata in Docker](docs/lab-log/2026-11-27-zeek-suricata-docker.md). Helper scripts: [`scripts/zeek-pcap.sh`](scripts/zeek-pcap.sh), [`scripts/suricata-pcap.sh`](scripts/suricata-pcap.sh).
 
 **In progress:** a longer live capture on `en8` (`~/Desktop/live-home-soc.pcap`, local only, not in this repo).
+
+**Done (1 Dec 2026):** captured 1.17M packets (~904 MB across 8 rotating 5-minute PCAPs, 0 kernel drops) and ran Suricata 8.0.8 in batch mode. Zero severity 1 or 2 alerts; 2,051 severity-3 baseline alerts triaged (mostly STUN/unknown ethertype noise, plus expected NinjaOne RMM traffic for tuning). Diagnosed a Docker stall caused by host swap pressure and trimmed five non-essential containers, returning OpenCTI to 5 ms responses and Elasticsearch to green. Notes: [Rotating packet capture, Suricata batch run, and Docker tuning](docs/lab-log/2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md).
 
 **In progress (27 Nov 2026):** LAN **asset inventory** — 5 of 7 devices identified (71.4%). Two hosts with locally administered (private Wi-Fi) MACs are still unknown. Next: the ISP router's connected-devices page, then register the confirmed assets in OpenCTI. Notes: [LAN asset discovery](docs/lab-log/2026-11-27-lan-asset-discovery.md).
 
@@ -85,7 +88,7 @@ OpenCTI, Docker Compose, Elasticsearch operations, threat-intel connectors (MITR
 
 Troubleshooting evidence: [incident write-up on diagnosing a MinIO healthcheck failure under I/O and memory pressure](docs/troubleshooting/2026-11-26-minio-unhealthy-elasticsearch-memory.md) (health logs, `docker stats`, ruling out disk space, root cause and fix).
 
-Lab log: [tcpdump baseline and Zeek install](docs/lab-log/2026-11-26-tcpdump-baseline-and-zeek-install.md) (SYN vs SYN-ACK filter lesson, local pcap, Intel Homebrew caveat); [Zeek and Suricata in Docker](docs/lab-log/2026-11-27-zeek-suricata-docker.md) (pcap analysis, ET Open rules, alert triage, NDJSON gotcha); [LAN asset discovery](docs/lab-log/2026-11-27-lan-asset-discovery.md) (false-positive ping sweep, mDNS inventory, 5 of 7 assets identified).
+Lab log: [tcpdump baseline and Zeek install](docs/lab-log/2026-11-26-tcpdump-baseline-and-zeek-install.md) (SYN vs SYN-ACK filter lesson, local pcap, Intel Homebrew caveat); [Zeek and Suricata in Docker](docs/lab-log/2026-11-27-zeek-suricata-docker.md) (pcap analysis, ET Open rules, alert triage, NDJSON gotcha); [LAN asset discovery](docs/lab-log/2026-11-27-lan-asset-discovery.md) (false-positive ping sweep, mDNS inventory, 5 of 7 assets identified); [Rotating packet capture, Suricata batch run, and Docker tuning](docs/lab-log/2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md) (1.17M packets, 0 high/medium alerts, swap/Docker recovery).
 
 ## License
 
