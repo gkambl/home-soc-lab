@@ -3,10 +3,15 @@
 # Usage: scripts/retention.sh
 #
 # Scans $HOME/home-soc/captures for `capture-*.pcap` files with `-mmin +1440`.
-# A file is flagged [CLEANUP CANDIDATE] only when BOTH of these exist:
+# A file is flagged [CLEANUP CANDIDATE] only when all of these hold:
 #   $HOME/home-soc/logs/<name>/.analysis-complete
+#   $HOME/home-soc/logs/<name>/.pipeline-complete
 #   $HOME/home-soc/logs/<name>/correlation.txt
-# and correlation.txt contains no lines matching `^\[ERROR\]`.
+# and correlation.txt contains no lines matching `^\[ERROR\]`,
+# and none of these exist:
+#   $HOME/home-soc/logs/<name>/.preserve
+#   $HOME/home-soc/evidence/<name>.pcap
+#   $HOME/home-soc/evidence/<name>
 # Otherwise the file is preserved as [PRESERVE - UNVERIFIED] or
 # [PRESERVE - CORRELATION ERROR].
 #
@@ -26,6 +31,10 @@ while IFS= read -r file; do
     name=$(basename "$file" .pcap)
 
     if [ -f "$BASE/logs/$name/.analysis-complete" ] &&
+       [ -f "$BASE/logs/$name/.pipeline-complete" ] &&
+       [ ! -e "$BASE/logs/$name/.preserve" ] &&
+       [ ! -e "$BASE/evidence/$name.pcap" ] &&
+       [ ! -e "$BASE/evidence/$name" ] &&
        [ -f "$BASE/logs/$name/correlation.txt" ]; then
 
         if grep -q '^\[ERROR\]' "$BASE/logs/$name/correlation.txt"; then

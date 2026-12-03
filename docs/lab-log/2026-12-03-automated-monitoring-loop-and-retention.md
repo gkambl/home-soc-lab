@@ -1,6 +1,6 @@
 # Automated monitoring loop and retention preview
 
-**Date:** 2026-12-03, about 10:04–14:59 (Europe/Amsterdam) · **Host:** MacBook Pro, Wi-Fi interface `en0` · **Status:** end-to-end automated monitoring loop verified (2 runs, 0 kernel drops, 0 OpenCTI matches); read-only retention preview tested (0 files deleted)
+**Date:** 2026-12-03, about 10:04–15:10 (Europe/Amsterdam) · **Host:** MacBook Pro, Wi-Fi interface `en0` · **Status:** end-to-end automated monitoring loop verified (3 runs, 0 kernel drops, 0 OpenCTI matches); read-only retention preview tested twice (0 files deleted); health check at 15:10 CET
 
 ## Goal
 
@@ -22,7 +22,7 @@ The scripts live under `scripts/` in this repo and, on the host, under `$HOME/ho
 
 Enforces a **20 GiB** cap on `$HOME/home-soc/captures` and a **100 GiB** free-disk floor on the volume that holds the lab workspace. It prints `du -sh` and `df -h`, then exits 1 with a warning if either limit is breached.
 
-Verified during the 3 Dec runs: captures were about **905–920 MB**, with about **470 GiB** free on a **932 GiB** volume, so both checks passed.
+Verified during the 3 Dec runs: captures were about **905–920 MB**, with about **470 GiB** free on a **932 GiB** volume, so both checks passed. After the afternoon capture, storage was **957M**, still well under the cap.
 
 ### 2. `scripts/capture.sh`
 
@@ -56,13 +56,15 @@ storage-check.sh → capture.sh → analyse.sh → run-soc.sh
 
 If `OPENCTI_TOKEN` is unset, it is loaded from `$HOME/opencti/docker/.env` (`OPENCTI_ADMIN_TOKEN`). The token is not printed. Before analysis, the script records the latest PCAP and then checks that `capture.sh` wrote a *new* file. Before correlation, it checks that `.analysis-complete` exists.
 
-`run-soc.sh` is the local wrapper that chains `triage.sh`, `deduplicate.sh`, extraction of public IPs, and `correlate.sh`. It ran successfully on the Mac in both verified cycles. It is **not in this repo yet**; see the note below.
+`run-soc.sh` is the local wrapper that chains `triage.sh`, `deduplicate.sh`, extraction of public IPs, and `correlate.sh`. It ran successfully on the Mac in all three verified cycles. It is **not in this repo yet**; see the note below.
 
 ### 5. `scripts/retention.sh`
 
 A **read-only** dry-run preview. It scans `capture-*.pcap` files older than 24 hours (`-mmin +1440`) and never deletes anything (`Files deleted: 0`).
 
-A capture is flagged `[CLEANUP CANDIDATE]` only when **both** `$HOME/home-soc/logs/<name>/.analysis-complete` and `$HOME/home-soc/logs/<name>/correlation.txt` exist, and `correlation.txt` contains no lines matching `^\[ERROR\]`. Otherwise it is preserved as `[PRESERVE - UNVERIFIED]` or `[PRESERVE - CORRELATION ERROR]`.
+A capture is flagged `[CLEANUP CANDIDATE]` only when **all** of these hold: `$HOME/home-soc/logs/<name>/.analysis-complete` and `.pipeline-complete` both exist, `$HOME/home-soc/logs/<name>/correlation.txt` exists and contains no lines matching `^\[ERROR\]`, and there is no `.preserve` marker and no copy under `evidence/` (`$HOME/home-soc/evidence/<name>.pcap` or `evidence/<name>`). Otherwise it is preserved as `[PRESERVE - UNVERIFIED]` or `[PRESERVE - CORRELATION ERROR]`.
+
+The `.pipeline-complete`, `.preserve` and `evidence/` checks were added in the afternoon, after the 14:59 preview, and re-checked at 15:01 CET.
 
 ## Verified runs (3 Dec 2026)
 
@@ -98,18 +100,52 @@ A capture inventory after the second run showed the expected split: the two 3 De
 
 ## Retention dry-run (14:59 CET)
 
-`retention.sh` was run in read-only mode. All eight 1 Dec PCAPs were older than 24 hours and were marked `[PRESERVE - UNVERIFIED]`. **Cleanup candidates: 0. Files deleted: 0.**
+`retention.sh` was run in read-only mode. This was still the earlier version of the script, which only required `.analysis-complete` and a clean `correlation.txt`. All eight 1 Dec PCAPs were older than 24 hours and were marked `[PRESERVE - UNVERIFIED]`. **Cleanup candidates: 0. Files deleted: 0.**
 
 That is the safety check working as designed: the 1 Dec set was analysed as a batch, so the per-file `.analysis-complete` and `correlation.txt` files this preview looks for do not exist. The two 3 Dec captures were still under 24 hours old, so they were outside the scan window.
 
+## Tighter retention checks and a third cycle
+
+I added three more conditions before a file can be a cleanup candidate: `.pipeline-complete` must exist, and the script must skip anything with a `.preserve` marker or a copy in `evidence/`. `bash -n` was clean. The preview was then re-run.
+
+### Retention preview (15:01 CET)
+
+The same result as 14:59. All eight 1 Dec PCAPs were still marked `[PRESERVE - UNVERIFIED]`. **Cleanup candidates: 0. Files deleted: 0.**
+
+### Automated `monitor.sh` cycle (15:01–15:07 CET, `capture-20261203-150200`)
+
+Started 15:01:56 CET and finished 15:07:29 CET.
+
+- **Capture:** 51,735 packets, 51,984 received by the filter, **0 kernel drops**, 36,987,332 bytes (~35.3 MiB), interface `en0`
+- **Suricata 8.0.8** (1 file, 51,735 packets, 36,987,332 bytes): **15** alerts
+- **Triage:** **6** alerts kept
+- **Triage breakdown:** 3 `SURICATA STREAM Packet with invalid timestamp`, 1 `ET USER_AGENTS Go HTTP Client User-Agent`, 1 NinjaOne RMM TLS SNI, 1 `ET INFO Go-http-client User-Agent Observed Outbound`
+- **Deduplication:** **5** grouped findings
+- **External IPs:** **4** unique public addresses (kept on the host, not recorded here)
+- **OpenCTI correlation:** **0 of 4** matches, no errors
+- The cycle finished with `[OK] Full pipeline verified`, and `find` showed `.pipeline-complete` under `logs/capture-20261203-150200/`.
+
+The NinjaOne SNI hit is again the expected management traffic. The Go HTTP client alerts appeared again; they are still unmatched to a local process.
+
+## Health check (15:10 CET)
+
+The local `health.sh` (not in this repo yet) was run at 15:10:29 CET.
+
+- **Interface:** `en0`
+- **OpenCTI:** `HTTP 200` in 4.98 ms
+- **Elasticsearch:** `green` (17 active shards, 0 unassigned)
+- **Storage:** 957M captures, 14M logs, 40K scripts, 472 GiB free (evidence and processed were both empty)
+- **Mac swap:** 2.10 GB used of 3.07 GB total (encrypted), down from 18.3 GB used on 1 Dec
+- **Packet capture process:** no active capture
+
 ## Note on `run-soc.sh`
 
-`monitor.sh` calls `run-soc.sh` for the triage → deduplication → external IP list → `correlate.sh` steps. That wrapper exists on the Mac and was used in both verified runs, but it is not committed here yet. I can add a redacted copy in a follow-up if wanted.
+`monitor.sh` calls `run-soc.sh` for the triage → deduplication → external IP list → `correlate.sh` steps. That wrapper exists on the Mac and was used in all three verified runs, but it is not committed here yet. `health.sh` is in the same boat. I can add redacted copies in a follow-up if wanted.
 
 ## Next steps
 
-1. Write the Suricata threshold/suppression rules for the confirmed NinjaOne RMM traffic, and match the Go HTTP client alerts to a local process (they appeared again in the first 3 Dec run).
-2. Decide whether to add `run-soc.sh` to this repo.
+1. Write the Suricata threshold/suppression rules for the confirmed NinjaOne RMM traffic, and match the Go HTTP client alerts to a local process (they appeared again in the first and third 3 Dec runs).
+2. Decide whether to add `run-soc.sh` and `health.sh` to this repo.
 3. Keep retention in preview mode until the 1 Dec batch is either backfilled into per-file log folders or the preview is taught about `logs/batch-01/`. Do not enable deletion until that is explicit.
 4. Register the confirmed LAN assets in OpenCTI, and feed curated observables *into* it, then re-run correlation.
 
