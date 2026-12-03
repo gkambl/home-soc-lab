@@ -1,18 +1,16 @@
 # Rotating packet capture, Suricata batch run, and Docker resource tuning
 
-**Date:** 2026-12-01, about 15:11–16:00 (Europe/Amsterdam) · **Host:** MacBook Pro (64 GB RAM), Wi-Fi interface `en0` · **Status:** batch 01 captured and triaged (0 high/medium alerts); OpenCTI and Elasticsearch healthy after resource tuning
+1 Dec 2026, about 15:11–16:00 (Europe/Amsterdam). MacBook Pro (64 GB RAM), Wi-Fi `en0`. Captured and triaged batch 01 (0 high/medium alerts). OpenCTI and Elasticsearch were healthy again after some resource tuning.
 
-## Goal
+I wanted to move off single-file test captures and start a rotating packet capture workflow, run Suricata 8.0.8 in batch across the full set, and get a first real alert baseline without knocking over the local OpenCTI stack.
 
-Move from single-file test captures to a structured, rotating packet capture workflow, run Suricata 8.0.8 in batch mode across the full capture set, and establish a first real-world alert baseline while keeping the local OpenCTI stack stable.
+No IPs (IPv4 or IPv6), MACs, hostnames, or raw packet captures from this session are in these notes or in the repo.
 
-No IP addresses (IPv4 or IPv6), MAC addresses, hostnames, or raw packet captures from this session are recorded here or committed to the repo.
+## Pre-flight
 
-## Pre-flight and workspace setup
+Before capturing I checked the OpenCTI Docker stack was up: 24 containers running, OpenCTI returning `HTTP 200` on `localhost:8080`, Elasticsearch at ~5.87 GiB of the 13.65 GiB Docker VM limit. Also confirmed the ET Open ruleset (`suricata.rules`, 44 MB) from the [previous Suricata setup](2026-11-27-zeek-suricata-docker.md).
 
-Before capturing, I confirmed the OpenCTI Docker stack was up (24 containers running, OpenCTI returning `HTTP 200` on `localhost:8080`, Elasticsearch at ~5.87 GiB of the 13.65 GiB Docker VM limit) and verified the ET Open ruleset (`suricata.rules`, 44 MB) from the [previous Suricata setup](2026-11-27-zeek-suricata-docker.md).
-
-I created a private local workspace for captures and logs and ran a 100-packet `tcpdump` smoke test on `en0` (0 kernel drops):
+I made a private local workspace for captures and logs and ran a 100-packet `tcpdump` smoke test on `en0` (0 kernel drops):
 
 ```bash
 mkdir -p ~/home-soc/{captures,logs,scripts,processed}
@@ -22,16 +20,14 @@ sudo tcpdump -i en0 -n -c 100
 
 ## Rotating capture (batch 01)
 
-Captured ~37 minutes of live traffic on `en0`, rotating PCAP files every 5 minutes (`-G 300`):
+About 37 minutes of live traffic on `en0`, rotating PCAP files every 5 minutes (`-G 300`):
 
 ```bash
 sudo tcpdump -i en0 -n -s 0 -G 300 -w "$HOME/home-soc/captures/capture-%Y%m%d-%H%M%S.pcap"
 sudo chown -R "$(id -un)":staff ~/home-soc/captures
 ```
 
-- **Files written:** 8 rotating PCAPs (5.4 MB to 200 MB each, ~904 MB total on disk)
-- **Packets captured:** 1,177,084 (1,177,090 received by filter)
-- **Kernel drops:** 0
+8 rotating PCAPs (5.4 MB to 200 MB each, ~904 MB total on disk). 1,177,084 packets captured (1,177,090 received by filter). Kernel drops: 0.
 
 ## Suricata batch processing
 
@@ -49,31 +45,26 @@ docker run --rm \
   -l /var/log/suricata
 ```
 
-- **Engine:** Suricata `8.0.8 RELEASE` (USER mode; threads `RX: 1 W: 16 FM: 1 FR: 1`)
-- **Processed:** 8 files, 1,177,084 packets, 930,305,155 bytes (~930 MB)
+Suricata `8.0.8 RELEASE` (USER mode; threads `RX: 1 W: 16 FM: 1 FR: 1`). 8 files, 1,177,084 packets, 930,305,155 bytes (~930 MB).
 
 ## Docker stall and memory tuning
 
-Right after the Suricata batch run, `docker compose ps` and `curl http://localhost:8080` hung, and `docker info` reported an unreachable daemon socket.
+Right after the Suricata batch run, `docker compose ps` and `curl http://localhost:8080` hung, and `docker info` said the daemon socket was unreachable.
 
-After restarting Docker Desktop, host diagnostics (`sysctl vm.swapusage`, `memory_pressure`, `ps`) showed why the stack had stalled:
+I restarted Docker Desktop and checked the host (`sysctl vm.swapusage`, `memory_pressure`, `ps`). The stall wasn't really a container bug:
 
-- **Swap pressure:** 18.3 GB of 19.5 GB swap was in use despite 64 GB physical RAM.
-- **Contending processes:** Apple Notes (`Notes.app`) was holding ~14.6 GB RSS at 100% CPU alongside the ~15.1 GB Docker Desktop VM.
+- Swap was at 18.3 GB of 19.5 GB, even with 64 GB of physical RAM.
+- Apple Notes (`Notes.app`) was holding ~14.6 GB RSS at 100% CPU, next to the ~15.1 GB Docker Desktop VM.
 
-To give the core OpenCTI stack headroom, I stopped five containers not needed during offline PCAP triage:
+To give the core OpenCTI stack some room, I stopped five containers I didn't need during offline PCAP triage:
 
 ```bash
 docker compose stop xtm-one xtm-one-worker xtm-composer connector-mitre connector-threatfox
 ```
 
-**Result after restart and trim:**
+After the restart and trim, swap dropped from 18.3 GB to 9.3 GB. OpenCTI responded `HTTP 200` in 5.16 ms. Elasticsearch cluster health came back `green` (1 node, 17/17 active primary shards, 0 unassigned).
 
-- Swap usage dropped from **18.3 GB** to **9.3 GB**.
-- OpenCTI responded `HTTP 200` in **5.16 ms**.
-- Elasticsearch cluster health returned **`green`** (1 node, 17/17 active primary shards, 0 unassigned).
-
-**Lesson:** when Docker stalls on a laptop lab, check host-level swap and non-Docker processes before blaming the containers, and keep optional connectors stopped during batch ingestion runs.
+When Docker stalls on a laptop lab, check host-level swap and whatever else is running on the Mac before blaming the containers. I also now keep the optional connectors stopped during batch ingestion runs.
 
 ## Alert triage (`batch-01/eve.json`)
 
@@ -84,8 +75,7 @@ jq -r 'select(.event_type=="alert") | .alert.signature' ~/home-soc/logs/batch-01
 jq -r 'select(.event_type=="alert" and .alert.severity<=2) | [.timestamp,.src_ip,.dest_ip,.alert.signature] | @tsv' ~/home-soc/logs/batch-01/eve.json
 ```
 
-- **Severity 1 & 2 alerts:** **0**
-- **Severity 3 alerts:** **2,051**
+Severity 1 and 2: 0. Severity 3: 2,051.
 
 | Count | Signature | Triage notes |
 | ---: | --- | --- |
@@ -101,7 +91,7 @@ jq -r 'select(.event_type=="alert" and .alert.severity<=2) | [.timestamp,.src_ip
 | 2 | `SURICATA Applayer Detect protocol only one direction` | Asymmetric/partial flow capture |
 | 1 | `SURICATA STREAM Packet with invalid timestamp` | Single-packet stream anomaly |
 
-Over 98% of the alerts are routine STUN and unknown-ethertype noise. The 10 NinjaOne RMM SNI hits are confirmed expected software on this host—a good real-world example of benign RMM traffic to document and tune with a Suricata suppression rule rather than ignoring blindly. The 8 Go HTTP client hits remain to be matched against local tooling.
+Over 98% of the alerts are routine STUN and unknown-ethertype noise. The 10 NinjaOne RMM SNI hits are confirmed expected software on this host. That's a good example of benign RMM traffic to document and tune with a Suricata suppression rule, rather than just ignoring it. The 8 Go HTTP client hits still need to be matched against local tooling.
 
 ## Next steps
 

@@ -1,10 +1,10 @@
 # Home SOC lab
 
-A personal, self-hosted threat-intelligence and network-monitoring lab. In **November 2026** I stood up **OpenCTI** on **Docker Compose** on a Mac and recovered the stack after a resource-exhaustion outage. Between **26 Nov and 3 Dec 2026** I built a capture-and-detection pipeline in front of it: rotating `tcpdump` captures, Suricata 8.0.8 and Zeek in Docker, scripted alert triage and deduplication, a live check of external IPs against OpenCTI's GraphQL API, and an automated monitoring loop with storage guardrails and a read-only retention preview.
+A personal, self-hosted threat-intelligence and network-monitoring lab. I stood up OpenCTI on Docker Compose on a Mac in November 2026, then recovered the stack after it ran itself out of memory. Between 26 Nov and 3 Dec 2026 I built a capture-and-detection pipeline in front of it: rotating `tcpdump` captures, Suricata 8.0.8 and Zeek in Docker, scripted alert triage and deduplication, a live check of external IPs against OpenCTI's GraphQL API, and an automated monitoring loop with storage checks and a read-only retention preview.
 
-This README records what was set up, what broke, and what I got wrong. It does **not** include compose files with credentials, hostnames, IP addresses, API keys or `.env` values.
+This README is what was set up, what broke, and what I got wrong. It does not include compose files with credentials, hostnames, IP addresses, API keys or `.env` values.
 
-**Headline numbers (1–3 Dec 2026):** 1.17M packets captured with 0 kernel drops on 1 Dec; **2,051** raw Suricata ET Open alerts in about 37 minutes, **98.6% of them routine noise**; 29 alerts left after triage, 24 unique findings after deduplication; 0 of 16 external IPs matched in OpenCTI. On 3 Dec an automated monitoring loop completed three 5-minute cycles (16,857, 10,816 and 51,735 packets, 0 kernel drops; OpenCTI matches 0 of 2, 0 of 2 and 0 of 4) and a read-only retention preview ran twice (0 files deleted). A health check at 15:10 CET showed OpenCTI `HTTP 200` in 4.98 ms, Elasticsearch green, and swap down to 2.10 GB used (it was 18.3 GB on 1 Dec). The candid write-up is in [Audit: mistakes made and lessons learned](docs/audit-mistakes-and-lessons-learned.md).
+1–3 Dec numbers, in brief: 1.17M packets captured with 0 kernel drops on 1 Dec. 2,051 raw Suricata ET Open alerts in about 37 minutes, 98.6% of them routine noise. 29 alerts left after triage, 24 unique findings after dedup. 0 of 16 external IPs matched in OpenCTI. On 3 Dec the automated loop completed three 5-minute cycles (16,857, 10,816 and 51,735 packets, 0 kernel drops; OpenCTI matches 0 of 2, 0 of 2 and 0 of 4). Retention preview ran twice and still deleted nothing. A health check at 15:10 CET showed OpenCTI `HTTP 200` in 4.98 ms, Elasticsearch green, and swap down to 2.10 GB used (it was 18.3 GB on 1 Dec). Longer write-up of what I got wrong: [Audit: mistakes made and lessons learned](docs/audit-mistakes-and-lessons-learned.md).
 
 ## What is running
 
@@ -15,7 +15,7 @@ OpenCTI, with:
 - Redis
 - MinIO
 - XTM One
-- Connectors for **MITRE ATT&CK** and **ThreatFox**
+- Connectors for MITRE ATT&CK and ThreatFox
 
 The stack is up. The optional XTM One and connector containers can be stopped during batch capture work to free memory (see the [1 Dec log](docs/lab-log/2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md)).
 
@@ -28,9 +28,9 @@ After the stack had been running for a long time:
 - Elasticsearch reported shard errors
 - RabbitMQ health checks were timing out and connections were being reset
 
-**Root cause:** resource exhaustion. Elasticsearch was using more than 4 GB of an ~8 GB Docker allocation.
+Root cause was resource exhaustion. Elasticsearch was using more than 4 GB of an ~8 GB Docker allocation.
 
-**What I did:**
+What I did:
 
 - Checked the engine and compose status (`docker info`, `docker compose ps`)
 - Checked Elasticsearch cluster and shard health
@@ -41,8 +41,8 @@ After the stack had been running for a long time:
 ## Lessons learned
 
 - A long-running OpenCTI stack on a laptop-sized Docker allocation can be starved by Elasticsearch heap and shards. Budget memory explicitly, and watch shard health, not only container "up" status.
-- Health-check timeouts on RabbitMQ showed up as connection resets once the node was already under memory pressure. Fix the resource limit; do not just restart the one failing container.
-- Trimming connectors you are not using is a valid way to get a lab back to a stable baseline before you add more feeds.
+- Health-check timeouts on RabbitMQ showed up as connection resets once the node was already under memory pressure. Fix the resource limit; don't just restart the one failing container.
+- Trimming connectors you aren't using is a valid way to get a lab back to a stable baseline before you add more feeds.
 
 ## Troubleshooting
 
@@ -92,21 +92,21 @@ Goal: find out whether anyone is attacking the home network.
 
 Each log records the network interface used in that session (`en8` for the Ethernet sessions on 26–27 Nov, `en0` for the Wi-Fi sessions on 1 Dec and 3 Dec).
 
-**Done (27 Nov 2026):** analysed the 26 Nov pcap with **Zeek** and **Suricata** in Docker, after a Homebrew Zeek install failed on the Intel Mac. About 20 unique external IPv4 destinations; the traffic was expected. Suricata raised two severity-3 alerts for excessive retransmissions on outbound TLS, triaged as benign. Notes: [Zeek and Suricata in Docker](docs/lab-log/2026-11-27-zeek-suricata-docker.md). Helper scripts: [`scripts/zeek-pcap.sh`](scripts/zeek-pcap.sh), [`scripts/suricata-pcap.sh`](scripts/suricata-pcap.sh).
+**Done (27 Nov 2026):** analysed the 26 Nov pcap with Zeek and Suricata in Docker, after a Homebrew Zeek install failed on the Intel Mac. About 20 unique external IPv4 destinations; the traffic was expected. Suricata raised two severity-3 alerts for excessive retransmissions on outbound TLS, triaged as benign. Notes: [Zeek and Suricata in Docker](docs/lab-log/2026-11-27-zeek-suricata-docker.md). Helper scripts: [`scripts/zeek-pcap.sh`](scripts/zeek-pcap.sh), [`scripts/suricata-pcap.sh`](scripts/suricata-pcap.sh).
 
 **Done (1 Dec 2026):** captured 1.17M packets (~904 MB across 8 rotating 5-minute PCAPs, 0 kernel drops) and ran Suricata 8.0.8 in batch mode. Zero severity 1 or 2 alerts; 2,051 severity-3 alerts, mostly STUN and unknown-ethertype noise, plus expected NinjaOne RMM traffic. Diagnosed a Docker stall caused by host swap pressure and trimmed five non-essential containers, returning OpenCTI to 5 ms responses and Elasticsearch to green. Notes: [Rotating packet capture, Suricata batch run, and Docker tuning](docs/lab-log/2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md).
 
-**Done (2 Dec 2026):** quantified the noise (2,022 of 2,051 alerts, **98.6%**, were routine), built `triage.sh` (2,051 → 29) and `deduplicate.sh` (29 → 24 unique findings), verified the NinjaOne RMM agent and the AirPlay Receiver (`ControlCenter`, TCP port 7000) on the host, extracted 16 unique external IPs, and ran the first live GraphQL correlation against OpenCTI `v7.260921.0` with `correlate.sh` (0 of 16 matches). Notes: [Alert triage, deduplication, and OpenCTI correlation](docs/lab-log/2026-12-02-triage-deduplication-and-opencti-correlation.md). Review of my own mistakes: [Audit](docs/audit-mistakes-and-lessons-learned.md).
+**Done (2 Dec 2026):** quantified the noise (2,022 of 2,051 alerts, 98.6%, were routine), built `triage.sh` (2,051 → 29) and `deduplicate.sh` (29 → 24 unique findings), verified the NinjaOne RMM agent and the AirPlay Receiver (`ControlCenter`, TCP port 7000) on the host, extracted 16 unique external IPs, and ran the first live GraphQL correlation against OpenCTI `v7.260921.0` with `correlate.sh` (0 of 16 matches). Notes: [Alert triage, deduplication, and OpenCTI correlation](docs/lab-log/2026-12-02-triage-deduplication-and-opencti-correlation.md). Review of my own mistakes: [Audit](docs/audit-mistakes-and-lessons-learned.md).
 
-**Done (3 Dec 2026):** automated the rotating capture, analysis and correlation cycle, and added a read-only retention preview. `storage-check.sh`, `capture.sh`, `analyse.sh` and `monitor.sh` completed three verified 5-minute runs (16,857, 10,816 and 51,735 packets, 0 kernel drops; 12 → 3, 11 → 2 and 15 → 6 alerts after triage; OpenCTI 0 of 2, 0 of 2 and 0 of 4). `retention.sh` was tightened in the afternoon so a cleanup candidate also needs `.pipeline-complete` and is skipped if a `.preserve` marker or a copy in `evidence/` exists. Both previews (14:59 and 15:01 CET) still preserved all eight 1 Dec PCAPs (0 cleanup candidates, 0 files deleted). A local `health.sh` check at 15:10 CET showed OpenCTI `HTTP 200` in 4.98 ms, Elasticsearch green (17 active shards), 472 GiB free, and swap at 2.10 GB used (down from 18.3 GB on 1 Dec). Notes: [Automated monitoring loop and retention preview](docs/lab-log/2026-12-03-automated-monitoring-loop-and-retention.md). Helper scripts: [`scripts/storage-check.sh`](scripts/storage-check.sh), [`scripts/capture.sh`](scripts/capture.sh), [`scripts/analyse.sh`](scripts/analyse.sh), [`scripts/monitor.sh`](scripts/monitor.sh), [`scripts/retention.sh`](scripts/retention.sh).
+**Done (3 Dec 2026):** automated the rotating capture, analysis and correlation cycle, and added a read-only retention preview. `storage-check.sh`, `capture.sh`, `analyse.sh` and `monitor.sh` completed three verified 5-minute runs (16,857, 10,816 and 51,735 packets, 0 kernel drops; 12 → 3, 11 → 2 and 15 → 6 alerts after triage; OpenCTI 0 of 2, 0 of 2 and 0 of 4). In the afternoon I tightened `retention.sh` so a cleanup candidate also needs `.pipeline-complete`, and is skipped if a `.preserve` marker or a copy in `evidence/` exists. Both previews (14:59 and 15:01 CET) still preserved all eight 1 Dec PCAPs (0 cleanup candidates, 0 files deleted). A local `health.sh` check at 15:10 CET showed OpenCTI `HTTP 200` in 4.98 ms, Elasticsearch green (17 active shards), 472 GiB free, and swap at 2.10 GB used (down from 18.3 GB on 1 Dec). Notes: [Automated monitoring loop and retention preview](docs/lab-log/2026-12-03-automated-monitoring-loop-and-retention.md). Helper scripts: [`scripts/storage-check.sh`](scripts/storage-check.sh), [`scripts/capture.sh`](scripts/capture.sh), [`scripts/analyse.sh`](scripts/analyse.sh), [`scripts/monitor.sh`](scripts/monitor.sh), [`scripts/retention.sh`](scripts/retention.sh).
 
-**In progress (27 Nov 2026):** LAN **asset inventory**: 5 of 7 devices identified (71.4%). Two hosts with locally administered (private Wi-Fi) MACs are still unknown. Next: the ISP router's connected-devices page, then register the confirmed assets in OpenCTI. Notes: [LAN asset discovery](docs/lab-log/2026-11-27-lan-asset-discovery.md).
+**In progress (27 Nov 2026):** LAN asset inventory: 5 of 7 devices identified (71.4%). Two hosts with locally administered (private Wi-Fi) MACs are still unknown. Next: the ISP router's connected-devices page, then register the confirmed assets in OpenCTI. Notes: [LAN asset discovery](docs/lab-log/2026-11-27-lan-asset-discovery.md).
 
 **In progress:** alert baselining. The NinjaOne RMM traffic is confirmed expected and is a candidate for a documented suppression rule; the Go HTTP client alerts are not yet matched to a local process.
 
 **Superseded:** the longer live capture started on 27 Nov (`en8`, kept local, not in this repo) has no results recorded here. The structured rotating capture of 1 Dec replaced it as the working method.
 
-**Not done yet:** write the suppression rules; add the local `run-soc.sh` wrapper (and `health.sh`) to this repo; enable any actual PCAP deletion or archival (retention is still a read-only preview, and the 1 Dec batch lives in `logs/batch-01/` rather than per-file folders); register the confirmed LAN assets as IPv4 observables in the Home SOC Monitoring grouping; and feed curated alerts and observables *into* OpenCTI (so far the pipeline only reads from it).
+**Not done yet:** write the suppression rules; add the local `run-soc.sh` wrapper (and `health.sh`) to this repo; enable any actual PCAP deletion or archival (retention is still a read-only preview, and the 1 Dec batch lives in `logs/batch-01/` rather than per-file folders); register the confirmed LAN assets as IPv4 observables in the Home SOC Monitoring grouping; and feed curated alerts and observables into OpenCTI (so far the pipeline only reads from it).
 
 ## What this repo will not contain
 

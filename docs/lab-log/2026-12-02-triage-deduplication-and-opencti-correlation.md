@@ -1,16 +1,14 @@
 # Alert triage, deduplication, and OpenCTI correlation
 
-**Date:** 2026-12-02 (Europe/Amsterdam), following the [1 Dec batch run](2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md) · **Host:** MacBook Pro, local OpenCTI `v7.260921.0` · **Status:** 2,051 raw alerts reduced to 29 triage alerts and 24 unique findings; 16 external IPs checked against OpenCTI with 0 matches; alert ingestion into OpenCTI not started
+2 Dec 2026 (Europe/Amsterdam), following the [1 Dec batch run](2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md). MacBook Pro, local OpenCTI `v7.260921.0`.
 
-## Goal
+The raw `eve.json` from 1 Dec wasn't reviewable as-is. I wanted to cut it down to something I could actually look at, check the remaining findings against what is running on the host, and do a first live lookup of the external addresses in the local OpenCTI instance.
 
-Turn the raw `eve.json` from the 1 Dec batch run into something a person can actually review, verify the remaining findings against what is running on the host, and run a first live check of the external addresses against the local OpenCTI instance.
+No IPs (IPv4 or IPv6), MACs, hostnames, usernames or tokens from this session are in these notes or in the repo. The scripts write their output locally; those files contain addresses and are git-ignored.
 
-No IP addresses (IPv4 or IPv6), MAC addresses, hostnames, usernames or tokens from this session are recorded here or committed to the repo. The scripts write their output files locally; those files contain addresses and are git-ignored.
+## How noisy the raw ET Open output was
 
-## How noisy raw Suricata ET Open was
-
-The 1 Dec batch run covered about 37 minutes of traffic on one laptop. Suricata with the ET Open ruleset raised **2,051 alerts** in that time. **2,022 of them (98.6%)** were routine noise that needed no action:
+The 1 Dec batch was about 37 minutes of traffic on one laptop. Suricata with ET Open raised 2,051 alerts in that time. 2,022 of them (98.6%) were routine noise that needed no action:
 
 | Alerts | Signature | Share of all alerts |
 | ---: | --- | ---: |
@@ -21,15 +19,15 @@ The 1 Dec batch run covered about 37 minutes of traffic on one laptop. Suricata 
 | 7 | `SURICATA STREAM excessive retransmissions` | 0.3% |
 | **2,022** | **Noise total** (the three STUN signatures add up to 1,215) | **98.6%** |
 
-That leaves **29 alerts (1.4%)**. Nothing in the run was severity 1 or 2; every alert was severity 3. The lesson is not that ET Open is bad. An untuned ruleset on a busy home network with video calls, smart-home chatter and Wi-Fi retransmissions will bury the few alerts that matter unless you build a triage step on top of it.
+That leaves 29 alerts (1.4%). Nothing in the run was severity 1 or 2; every alert was severity 3. ET Open isn't the problem here. An untuned ruleset on a busy home network with video calls, smart-home chatter and Wi-Fi retransmissions will bury the few alerts that matter unless you put a triage step on top.
 
 ## `scripts/triage.sh`: 2,051 → 29
 
 [`scripts/triage.sh`](../../scripts/triage.sh) reads `eve.json`, keeps only `alert` events, and drops the three known-noise patterns (`STUN Binding`, `Ethertype unknown`, `excessive retransmissions`). The result goes to a local `triage.json`.
 
-The committed script adds one safety rule on top of the ad hoc `jq` filter I used in the terminal: **any alert with severity 1 or 2 is always kept**, even if its signature matches the noise pattern. A noise filter must never be able to hide a high-severity hit. On this batch it makes no difference to the count, because there were no severity 1 or 2 alerts.
+The committed script adds one safety rule on top of the ad hoc `jq` filter I used in the terminal: any alert with severity 1 or 2 is always kept, even if its signature matches the noise pattern. A noise filter shouldn't be able to hide a high-severity hit. On this batch it makes no difference to the count, because there were no severity 1 or 2 alerts.
 
-Result: **2,051 raw alerts → 29 triage alerts.**
+Result: 2,051 raw alerts → 29 triage alerts.
 
 ## `scripts/deduplicate.sh`: 29 → 24
 
@@ -39,7 +37,7 @@ Many of the 29 alerts were the same flow seen more than once. [`scripts/deduplic
 - `count` (how many alerts were collapsed into the finding)
 - `severity` and `signature`
 
-Result: **29 triage alerts → 24 unique findings.**
+Result: 29 triage alerts → 24 unique findings.
 
 | Signature | Alerts | Findings |
 | --- | ---: | ---: |
@@ -52,29 +50,29 @@ Result: **29 triage alerts → 24 unique findings.**
 
 ## Host verification
 
-Before suppressing or dismissing anything, I checked what was actually running on the Mac:
+Before suppressing or dismissing anything, I checked what was actually running on the Mac.
 
-- **NinjaOne RMM:** the `ninjarmm-macagent` process is running locally. That explains the TLS SNI hits for the NinjaOne domain, so they are expected management traffic from software I know is installed, not an unknown beacon. They stay as a candidate for a documented suppression rule rather than being ignored.
-- **TCP port 7000 (`SURICATA Applayer Detect protocol only one direction`):** the listener on port 7000 is the macOS **`ControlCenter`** process, which is the AirPlay Receiver. The other end was a device on the local network with a private (locally administered) Wi-Fi MAC. This is local AirPlay traffic with a one-sided view of the flow, not an external connection.
-- **Go HTTP client user agent (8 alerts):** not yet matched to a local process. This one is still open.
+NinjaOne RMM: the `ninjarmm-macagent` process is running locally. That explains the TLS SNI hits for the NinjaOne domain. Expected management traffic from software I know is installed, not an unknown beacon. Still a candidate for a documented suppression rule rather than just ignoring it.
+
+TCP port 7000 (`SURICATA Applayer Detect protocol only one direction`): the listener on port 7000 is the macOS `ControlCenter` process, which is the AirPlay Receiver. The other end was a device on the local network with a private (locally administered) Wi-Fi MAC. Local AirPlay traffic with a one-sided view of the flow, not an external connection.
+
+Go HTTP client user agent (8 alerts): not yet matched to a local process. Still open.
 
 ## External observable extraction
 
-From the triage output I extracted the **public** destination and source addresses into a local `external-ips.txt`: **16 unique public IPs**. Private LAN addresses were excluded. The list stays on the host, is git-ignored, and none of the addresses were printed into these notes.
+From the triage output I pulled the public destination and source addresses into a local `external-ips.txt`: 16 unique public IPs. Private LAN addresses were excluded. The list stays on the host, is git-ignored, and none of the addresses were printed into these notes.
 
 ## Live OpenCTI correlation
 
-OpenCTI was reachable on `localhost:8080` (HTTP 200). A plain `GET` on `/graphql` returns **405**, which is expected because the endpoint only accepts `POST`. An authenticated `POST` of `{ about { version } }` returned **`7.260921.0`**.
+OpenCTI was reachable on `localhost:8080` (HTTP 200). A plain `GET` on `/graphql` returns 405, which is expected because the endpoint only accepts `POST`. An authenticated `POST` of `{ about { version } }` returned `7.260921.0`.
 
-The token was loaded from the OpenCTI `.env` file into a shell variable (see the [audit write-up](../audit-mistakes-and-lessons-learned.md) for the slip that happened on the way). A first manual `stixCyberObservables` search returned no edges for one address, and I then wrapped the query in [`scripts/correlate.sh`](../../scripts/correlate.sh). For each address in `external-ips.txt` it runs the GraphQL search and counts only observables whose `observable_value` matches the address **exactly**, so partial text matches cannot cause false hits. It reports `[MATCH]`, `[NO MATCH]` or `[ERROR]` per address, with a one-second pause between queries.
+The token was loaded from the OpenCTI `.env` file into a shell variable (see the [audit write-up](../audit-mistakes-and-lessons-learned.md) for the slip that happened on the way). A first manual `stixCyberObservables` search returned no edges for one address, and I then wrapped the query in [`scripts/correlate.sh`](../../scripts/correlate.sh). For each address in `external-ips.txt` it runs the GraphQL search and counts only observables whose `observable_value` matches the address exactly, so partial text matches can't cause false hits. It reports `[MATCH]`, `[NO MATCH]` or `[ERROR]` per address, with a one-second pause between queries.
 
-Result: **0 of 16 external IPs matched an existing observable.** No errors.
+Result: 0 of 16 external IPs matched an existing observable. No errors.
 
-How to read a zero:
+A zero here just means none of the 16 addresses currently exist as observables in this OpenCTI instance. It is not evidence that the addresses are safe. OpenCTI only knows what has been fed into it. The ThreatFox and MITRE connectors were among the optional containers I trimmed during the [1 Dec Docker tuning](2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md), and the lab's own LAN assets haven't been registered yet.
 
-- It means none of the 16 addresses currently exist as observables in this OpenCTI instance. It is **not** evidence that the addresses are safe.
-- OpenCTI only knows what has been fed into it. The ThreatFox and MITRE connectors were among the optional containers trimmed during the [1 Dec Docker tuning](2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md), and the lab's own LAN assets have not been registered yet.
-- This step proves the pipeline works end to end (capture → Suricata → triage → unique findings → external IPs → OpenCTI API). It does not yet put alerts or observables *into* OpenCTI.
+So the lookup path works: capture → Suricata → triage → unique findings → external IPs → OpenCTI API. It doesn't yet put alerts or observables into OpenCTI.
 
 ## Pipeline as it stands
 
