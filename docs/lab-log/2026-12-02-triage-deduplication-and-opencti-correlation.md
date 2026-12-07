@@ -74,18 +74,34 @@ A zero here just means none of the 16 addresses currently exist as observables i
 
 So the lookup path works: capture → Suricata → triage → unique findings → external IPs → OpenCTI API. It doesn't yet put alerts or observables into OpenCTI.
 
+## Wrapping it into `run-soc.sh`, and a first health check
+
+Around 12:47 CET I put the pieces into one script, [`scripts/run-soc.sh`](../../scripts/run-soc.sh): triage → dedup → pull the public IPs → correlate. The IP step keeps only global, non-multicast addresses.
+
+One run took about 19 seconds (12:47:07 to 12:47:26) and came back the same as the earlier manual steps: 2,051 alerts → 29 triage → 24 grouped findings → 16 unique public IPs → 0 of 16 OpenCTI matches.
+
+Then at 12:48 CET I ran a first [`scripts/health.sh`](../../scripts/health.sh) check. It's macOS-only (`route get` and `sysctl vm.swapusage`):
+
+- interface `en0`
+- OpenCTI `HTTP 200` in about 5.8 ms
+- Elasticsearch green (17 active shards, 0 unassigned)
+- storage: 905M captures, 11M logs, 471 GiB free
+- Mac swap: 6,117 MB used of 7,168 MB (encrypted). Down from 18.3 GB on 1 Dec; by the afternoon of 3 Dec it was 2.1 GB.
+- no active capture
+
+At the end of the session I stopped all 24 OpenCTI containers with `docker compose stop`.
+
 ## Pipeline as it stands
 
 ```text
-tcpdump (rotating) → Suricata 8.0.8 → triage.sh → deduplicate.sh → external IPs → correlate.sh → OpenCTI
+tcpdump (rotating) → Suricata 8.0.8 → run-soc.sh (triage.sh → deduplicate.sh → public IPs → correlate.sh) → OpenCTI
 ```
 
 ## Next steps
 
 1. Write the Suricata threshold/suppression rules for the confirmed NinjaOne RMM traffic, and document the baseline.
 2. Match the Go HTTP client alerts to a local process.
-3. Write a script that extracts `external-ips.txt` from the triage output, so that step is reproducible.
-4. Register the confirmed LAN assets in OpenCTI, then feed curated observables from the findings into it, and re-run `correlate.sh`.
-5. Automate rotating-capture processing (`captures/` → `processed/`).
+3. Register the confirmed LAN assets in OpenCTI, then feed curated observables from the findings into it, and re-run `correlate.sh`.
+4. Automate rotating-capture processing (`captures/` → `processed/`).
 
 Back to the [lab README](../../README.md). See also the [audit of mistakes and lessons learned](../audit-mistakes-and-lessons-learned.md).

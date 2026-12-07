@@ -54,7 +54,7 @@ storage-check.sh → capture.sh → analyse.sh → run-soc.sh
 
 If `OPENCTI_TOKEN` is unset, it is loaded from `$HOME/opencti/docker/.env` (`OPENCTI_ADMIN_TOKEN`). The token is not printed. Before analysis, the script records the latest PCAP and then checks that `capture.sh` wrote a new file. Before correlation, it checks that `.analysis-complete` exists.
 
-`run-soc.sh` is the local wrapper that chains `triage.sh`, `deduplicate.sh`, extraction of public IPs, and `correlate.sh`. It ran successfully on the Mac in all three verified cycles. It is not in this repo yet.
+[`scripts/run-soc.sh`](../../scripts/run-soc.sh) chains `triage.sh`, `deduplicate.sh`, extraction of public IPs, and `correlate.sh`. It ran successfully on the Mac in all three verified cycles. The copy in this repo is the 2 Dec source. The 15:07 cycle also wrote `.pipeline-complete` and printed `[OK] Full pipeline verified`; I haven't pasted that later wrapper, so that marker isn't in the committed script.
 
 ### `scripts/retention.sh`
 
@@ -115,7 +115,7 @@ NinjaOne again, as expected. The Go HTTP client alerts showed up again too; stil
 
 ## Health check, 15:10 CET
 
-Ran the local `health.sh` (not in this repo yet) at 15:10:29 CET.
+Ran [`scripts/health.sh`](../../scripts/health.sh) at 15:10:29 CET.
 
 - interface `en0`
 - OpenCTI `HTTP 200` in 4.98 ms
@@ -124,15 +124,10 @@ Ran the local `health.sh` (not in this repo yet) at 15:10:29 CET.
 - Mac swap: 2.10 GB used of 3.07 GB total (encrypted). That's down from 18.3 GB used on 1 Dec.
 - no active capture
 
-## Note on wrappers that aren't in the repo yet
-
-`monitor.sh` calls `run-soc.sh` for triage → deduplication → external IP list → `correlate.sh`. That wrapper exists on the Mac and was used in all three verified runs, but it isn't committed here yet. `health.sh` is in the same boat. I can add redacted copies in a follow-up if wanted.
-
 ## Still to do
 
 1. Write the Suricata threshold/suppression rules for the confirmed NinjaOne RMM traffic, and match the Go HTTP client alerts to a local process (they appeared again in the first and third 3 Dec runs).
-2. Decide whether to add `run-soc.sh` and `health.sh` to this repo.
-3. Keep retention in preview mode until the 1 Dec batch is either backfilled into per-file log folders or the preview is taught about `logs/batch-01/`. Don't enable deletion until that's explicit.
-4. Register the confirmed LAN assets in OpenCTI, and feed curated observables into it, then re-run correlation.
+2. Keep retention in preview mode until the 1 Dec batch is either backfilled into per-file log folders or the preview is taught about `logs/batch-01/`. Don't enable deletion until that's explicit.
+3. Register the confirmed LAN assets in OpenCTI, and feed curated observables into it, then re-run correlation.
 
 Back to the [lab README](../../README.md). See also the [2 Dec triage and correlation log](2026-12-02-triage-deduplication-and-opencti-correlation.md).

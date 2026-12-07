@@ -3,8 +3,8 @@
 # Usage: scripts/monitor.sh
 #
 # Orchestration: storage-check.sh -> capture.sh -> analyse.sh -> run-soc.sh
-# (`run-soc.sh` is the local wrapper that chains triage.sh, deduplicate.sh,
-# external IP extraction, and correlate.sh; it is not in this repo yet).
+# (`run-soc.sh` chains triage.sh, deduplicate.sh, external IP extraction,
+# and correlate.sh).
 #
 # If OPENCTI_TOKEN is unset, it is loaded from $HOME/opencti/docker/.env
 # (OPENCTI_ADMIN_TOKEN). The token is never passed as an argument or
