@@ -56,6 +56,7 @@ What I did:
 - [2026-12-01: Rotating packet capture, Suricata batch run, and Docker tuning](docs/lab-log/2026-12-01-rotating-pcap-suricata-batch-and-docker-tuning.md)
 - [2026-12-02: Alert triage, deduplication, and OpenCTI correlation](docs/lab-log/2026-12-02-triage-deduplication-and-opencti-correlation.md)
 - [2026-12-03: Automated monitoring loop and retention preview](docs/lab-log/2026-12-03-automated-monitoring-loop-and-retention.md)
+- [2026-12-07: Oops, I did something wrong again (full stack start and a trim)](docs/lab-log/2026-12-07-oops-full-stack-start-and-trim.md)
 
 ## Audit
 
