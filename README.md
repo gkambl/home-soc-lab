@@ -57,6 +57,7 @@ What I did:
 - [2026-12-02: Alert triage, deduplication, and OpenCTI correlation](docs/lab-log/2026-12-02-triage-deduplication-and-opencti-correlation.md)
 - [2026-12-03: Automated monitoring loop and retention preview](docs/lab-log/2026-12-03-automated-monitoring-loop-and-retention.md)
 - [2026-12-07: Oops, I did something wrong again (full stack start and a trim)](docs/lab-log/2026-12-07-oops-full-stack-start-and-trim.md)
+- [2026-12-08: One capture through the pipeline (stream alerts and two IPv6 quirks)](docs/lab-log/2026-12-08-stream-alerts-and-ipv6-quirks.md)
 
 ## Audit
 
