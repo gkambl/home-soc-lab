@@ -57,6 +57,8 @@ Some leftover pasted output (`[OK]`) had ended up on the same line. Nothing wron
 1. Make the public-IP extraction skip my Mac's own interface addresses.
 2. Normalise IPv6 to the compressed form in both `deduplicated.json` and the threat-intel step.
 
-Neither is fixed yet.
+Quirk 1 has a local patch, quirk 2 is still open.
+
+Follow-up: quirk 1 has a local patch on the Mac, see the [protected-capture and emergency-stop test note](2026-12-08-protected-capture-and-emergency-stop-test.md). Quirk 2 is still open.
 
 Back to the [lab README](../../README.md). See also the [3 Dec monitoring loop log](2026-12-03-automated-monitoring-loop-and-retention.md).
