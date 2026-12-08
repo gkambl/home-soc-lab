@@ -61,6 +61,7 @@ What I did:
 - [2026-12-08: IPv6 own-address fix and a protected-capture emergency-stop test](docs/lab-log/2026-12-08-protected-capture-and-emergency-stop-test.md)
 - [2026-12-08: A shared lock for the SOC scripts](docs/lab-log/2026-12-08-shared-soc-lock.md)
 - [2026-12-08: Interrupting the monitor mid-capture](docs/lab-log/2026-12-08-monitor-interrupt-test.md)
+- [2026-12-08: Setting up the OpenCTI dashboard](docs/lab-log/2026-12-08-opencti-dashboard-setup.md)
 
 ## Audit
 
