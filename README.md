@@ -60,6 +60,7 @@ What I did:
 - [2026-12-08: One capture through the pipeline (stream alerts and two IPv6 quirks)](docs/lab-log/2026-12-08-stream-alerts-and-ipv6-quirks.md)
 - [2026-12-08: IPv6 own-address fix and a protected-capture emergency-stop test](docs/lab-log/2026-12-08-protected-capture-and-emergency-stop-test.md)
 - [2026-12-08: A shared lock for the SOC scripts](docs/lab-log/2026-12-08-shared-soc-lock.md)
+- [2026-12-08: Interrupting the monitor mid-capture](docs/lab-log/2026-12-08-monitor-interrupt-test.md)
 
 ## Audit
 
