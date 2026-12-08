@@ -63,6 +63,7 @@ What I did:
 - [2026-12-08: Interrupting the monitor mid-capture](docs/lab-log/2026-12-08-monitor-interrupt-test.md)
 - [2026-12-08: Setting up the OpenCTI dashboard](docs/lab-log/2026-12-08-opencti-dashboard-setup.md)
 - [2026-12-08: Previewing a monitoring report for OpenCTI](docs/lab-log/2026-12-08-publish-report-preview.md)
+- [2026-12-08: Hooking report publishing into the monitor](docs/lab-log/2026-12-08-automated-opencti-publishing.md)
 
 ## Audit
 
