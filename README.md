@@ -67,6 +67,7 @@ What I did:
 - [2026-12-14: Checking that Suricata read the whole capture](docs/lab-log/2026-12-14-packet-coverage-check.md)
 - [2026-12-14: First clean monitor run, end to end](docs/lab-log/2026-12-14-first-clean-monitor-run.md)
 - [2026-12-15: Daily reports and a catchup script](docs/lab-log/2026-12-15-daily-report-catchup.md)
+- [2026-12-15: Matching against OpenCTI indicators, not just observables](docs/lab-log/2026-12-15-stix-indicator-matching.md)
 
 ## Audit
 
