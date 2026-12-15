@@ -68,6 +68,7 @@ What I did:
 - [2026-12-14: First clean monitor run, end to end](docs/lab-log/2026-12-14-first-clean-monitor-run.md)
 - [2026-12-15: Daily reports and a catchup script](docs/lab-log/2026-12-15-daily-report-catchup.md)
 - [2026-12-15: Matching against OpenCTI indicators, not just observables](docs/lab-log/2026-12-15-stix-indicator-matching.md)
+- [2026-12-15: Testing positive indicator matches and adding STIX matching to the monitor](docs/lab-log/2026-12-15-stix-matching-in-monitor.md)
 
 ## Audit
 
