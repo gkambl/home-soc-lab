@@ -66,6 +66,7 @@ What I did:
 - [2026-12-08: Hooking report publishing into the monitor](docs/lab-log/2026-12-08-automated-opencti-publishing.md)
 - [2026-12-14: Checking that Suricata read the whole capture](docs/lab-log/2026-12-14-packet-coverage-check.md)
 - [2026-12-14: First clean monitor run, end to end](docs/lab-log/2026-12-14-first-clean-monitor-run.md)
+- [2026-12-15: Daily reports and a catchup script](docs/lab-log/2026-12-15-daily-report-catchup.md)
 
 ## Audit
 
